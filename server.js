@@ -15,7 +15,7 @@ const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
-const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
+const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : (process.env.VERCEL ? path.join(os.tmpdir(), 'free-anime-data') : path.join(ROOT, 'data'));
 const VIDEOS = path.join(DATA, 'uploads', 'videos');
 const COVERS = path.join(DATA, 'uploads', 'covers');
 const DB_FILE = path.join(DATA, 'db.json');
@@ -1040,12 +1040,16 @@ function bootstrap() {
 }
 bootstrap();
 
-server.listen(PORT, HOST, () => {
-  console.log(`FREE ANIME est lancé :\n  Sur ce PC       : http://localhost:${PORT}\n  Administration  : http://localhost:${PORT}/admin`);
-  for (const list of Object.values(os.networkInterfaces()))
-    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Réseau local    : http://${i.address}:${PORT}`);
-  console.log(`  Données/vidéos  : ${DATA}\n`);
-});
+if (process.env.VERCEL) {
+  module.exports = server;
+} else {
+  server.listen(PORT, HOST, () => {
+    console.log(`FREE ANIME est lancé :\n  Sur ce PC       : http://localhost:${PORT}\n  Administration  : http://localhost:${PORT}/admin`);
+    for (const list of Object.values(os.networkInterfaces()))
+      for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Réseau local    : http://${i.address}:${PORT}`);
+    console.log(`  Données/vidéos  : ${DATA}\n`);
+  });
+}
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { flush(); process.exit(0); });
 process.on('exit', flush);
