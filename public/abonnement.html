@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Téléchargement - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+<section class="page-banner"><div class="container"><h1>Télécharger vos anime</h1><p>La lecture en ligne reste gratuite. Abonnez-vous uniquement si vous voulez télécharger.</p></div></section>
+<main class="container">
+    <div id="status"></div>
+    <div class="pricing" id="plans"></div>
+
+    <section class="panel" id="pay" style="max-width:760px;margin:2rem auto" hidden>
+        <h2 style="font-size:1.4rem;margin-bottom:1rem"><i class="fas fa-mobile-alt"></i> Payer par Mobile Money</h2>
+        <div id="accounts"></div>
+        <p id="instr" class="muted" style="white-space:pre-line;margin:1rem 0"></p>
+        <form id="f">
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">Forfait</label><select class="select" id="plan" style="width:100%"></select></div>
+                <div class="form-group"><label class="form-label">Opérateur utilisé</label><select class="select" id="operator" style="width:100%"></select></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">Votre numéro (expéditeur)</label><input class="input" id="phone" required placeholder="Ex : 97 00 00 00"></div>
+                <div class="form-group"><label class="form-label">Référence de la transaction</label><input class="input" id="ref" required placeholder="ID reçu par SMS"></div>
+            </div>
+            <div class="form-error" id="err"></div>
+            <button class="btn btn-primary btn-large" id="btn"><i class="fas fa-paper-plane"></i> J'ai payé, envoyer pour vérification</button>
+        </form>
+    </section>
+
+    <section class="panel" id="history" style="max-width:760px;margin:0 auto 2rem" hidden>
+        <h3 style="margin-bottom:1rem">Mes paiements</h3>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Forfait</th><th>Montant</th><th>Référence</th><th>Statut</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+</main>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+let P = null;
+const LBL = { pending: 'En vérification', approved: 'Validé', rejected: 'Refusé' };
+
+async function loadPayments() {
+    const { items } = await api('/api/payments');
+    $('#history').hidden = !items.length;
+    $('#rows').innerHTML = items.map((p) => `<tr><td>${fmtDateTime(p.createdAt)}</td><td>${esc(p.planLabel)}</td><td>${fmtMoney(p.amount)}</td><td>${esc(p.reference)}</td>
+        <td><span class="status ${p.status}">${LBL[p.status]}</span>${p.reason ? `<br><small class="muted">${esc(p.reason)}</small>` : ''}</td></tr>`).join('');
+}
+
+function pick(key) { $('#plan').value = key; $('#pay').hidden = false; $('#pay').scrollIntoView({ behavior: 'smooth' }); }
+
+(async () => {
+    if (!(await initPage('abo'))) return;
+    P = await api('/api/plans');
+    const keys = Object.keys(P.plans);
+    $('#plans').innerHTML = keys.map((k, i) => `<div class="price-card ${k === 'month' ? 'featured' : ''}">${k === 'month' ? '<span class="tag">Le plus avantageux</span>' : ''}
+        <h3>${esc(P.plans[k].label)}</h3><div class="amount">${P.plans[k].price} <small>${esc(P.currency)}</small></div>
+        <ul><li><i class="fas fa-check"></i>Téléchargements illimités</li><li><i class="fas fa-check"></i>Valable ${P.plans[k].days} jours</li><li><i class="fas fa-check"></i>Lecture en ligne toujours gratuite</li></ul>
+        <button class="btn btn-primary btn-block" data-plan="${k}">Choisir ce forfait</button></div>`).join('');
+    $('#plan').innerHTML = keys.map((k) => `<option value="${k}">${esc(P.plans[k].label)} — ${fmtMoney(P.plans[k].price)}</option>`).join('');
+    $('#accounts').innerHTML = P.accounts.length ? P.accounts.map((a) => `<div class="pay-account"><div><b>${esc(a.operator)}</b><br><small class="muted">${esc(a.holder)}</small></div><strong>${esc(a.number)}</strong></div>`).join('')
+        : '<div class="alert warn">Les numéros de paiement ne sont pas encore configurés. Revenez bientôt.</div>';
+    $('#operator').innerHTML = P.accounts.map((a) => `<option>${esc(a.operator)}</option>`).join('') || '<option value="">—</option>';
+    $('#instr').textContent = P.instructions;
+
+    if (ME) {
+        if (ME.subscribed && ME.role !== 'admin') $('#status').innerHTML = `<div class="alert ok"><i class="fas fa-check-circle"></i> Abonnement actif jusqu'au <b>${fmtDate(ME.subscriptionEnd)}</b>. Vous pouvez prolonger en payant un nouveau forfait.</div>`;
+        else if (ME.role === 'admin') $('#status').innerHTML = '<div class="alert info">Compte administrateur : téléchargements illimités.</div>';
+        else $('#status').innerHTML = '<div class="alert info"><i class="fas fa-info-circle"></i> Vous n\'avez pas d\'abonnement actif. Vous pouvez regarder gratuitement en ligne.</div>';
+        loadPayments();
+    } else {
+        $('#status').innerHTML = '<div class="alert info"><i class="fas fa-info-circle"></i> <a href="login.html?next=abonnement.html">Connectez-vous</a> ou <a href="register.html">créez un compte</a> pour souscrire.</div>';
+    }
+    $('#plans').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-plan]');
+        if (!b) return;
+        if (!ME) { location.href = 'login.html?next=abonnement.html'; return; }
+        pick(b.dataset.plan);
+    });
+    $('#f').onsubmit = async (e) => {
+        e.preventDefault();
+        $('#err').textContent = ''; $('#btn').disabled = true;
+        try {
+            await api('/api/payments', { json: { plan: $('#plan').value, operator: $('#operator').value, phone: $('#phone').value, reference: $('#ref').value } });
+            toast('Paiement envoyé. Il sera vérifié rapidement.', 'success');
+            $('#f').reset(); await loadPayments();
+        } catch (er) { $('#err').textContent = er.message; }
+        $('#btn').disabled = false;
+    };
+})().catch((e) => toast(e.message, 'error'));
+</script>
+</body>
+</html>

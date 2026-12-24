@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscription - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+<section class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-head"><div class="ico"><i class="fas fa-user-plus"></i></div><h1 style="font-size:1.8rem">Créer un compte</h1><p class="muted">Gratuit. Nécessaire pour les favoris, l'historique et le téléchargement.</p></div>
+        <form id="f" novalidate>
+            <div class="form-group"><label class="form-label" for="username"><i class="fas fa-user"></i> Nom d'utilisateur</label>
+                <input class="input" id="username" required maxlength="20" autocomplete="username" placeholder="3 à 20 caractères">
+                <div class="form-hint">Lettres, chiffres, point, tiret et underscore.</div></div>
+            <div class="form-group"><label class="form-label" for="email"><i class="fas fa-envelope"></i> Adresse email</label>
+                <input class="input" type="email" id="email" required autocomplete="email" placeholder="votre@email.com"></div>
+            <div class="form-group"><label class="form-label" for="pw"><i class="fas fa-lock"></i> Mot de passe</label>
+                <div class="pw-wrap"><input class="input" type="password" id="pw" required autocomplete="new-password" placeholder="8 caractères minimum">
+                <button type="button" class="toggle" id="tg" aria-label="Afficher"><i class="fas fa-eye"></i></button></div>
+                <div class="strength"><div id="sf"></div></div><div class="form-hint" id="st">Force : —</div></div>
+            <div class="form-group"><label class="form-label" for="pw2"><i class="fas fa-lock"></i> Confirmer le mot de passe</label>
+                <input class="input" type="password" id="pw2" required autocomplete="new-password"></div>
+            <label class="check"><input type="checkbox" id="terms"> J'accepte les conditions d'utilisation du site.</label>
+            <div class="form-error" id="err"></div>
+            <button class="btn btn-primary btn-block btn-large" id="btn"><i class="fas fa-user-plus"></i> S'inscrire</button>
+        </form>
+        <p class="text-center muted" style="margin-top:1.5rem">Déjà un compte ? <a href="login.html"><b>Se connecter</b></a></p>
+    </div>
+</section>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+function strength(p) {
+    let s = 0;
+    if (p.length >= 8) s += 25;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s += 25;
+    if (/\d/.test(p)) s += 25;
+    if (/[^A-Za-z0-9]/.test(p)) s += 25;
+    return s;
+}
+(async () => {
+    if (!(await initPage(''))) return;
+    if (ME) { location.href = 'index.html'; return; }
+    $('#tg').onclick = () => { const i = $('#pw'); const show = i.type === 'password'; i.type = $('#pw2').type = show ? 'text' : 'password'; $('#tg').innerHTML = `<i class="fas fa-eye${show ? '-slash' : ''}"></i>`; };
+    $('#pw').oninput = (e) => {
+        const s = strength(e.target.value);
+        const lv = e.target.value ? (s <= 25 ? ['faible', '#e74c3c'] : s <= 50 ? ['moyen', '#f39c12'] : s <= 75 ? ['bon', '#3498db'] : ['excellent', '#2ecc71']) : ['—', '#e74c3c'];
+        $('#sf').style.width = (e.target.value ? s || 10 : 0) + '%'; $('#sf').style.background = lv[1]; $('#st').textContent = 'Force : ' + lv[0];
+    };
+    $('#f').onsubmit = async (e) => {
+        e.preventDefault();
+        const err = (m) => { $('#err').textContent = m; return false; };
+        err('');
+        if (!/^[\w.-]{3,20}$/.test($('#username').value.trim())) return err("Nom d'utilisateur : 3 à 20 caractères (lettres, chiffres, . _ -)");
+        if (!$('#email').checkValidity() || !$('#email').value) return err('Email invalide');
+        if ($('#pw').value.length < 8) return err('Mot de passe : 8 caractères minimum');
+        if ($('#pw').value !== $('#pw2').value) return err('Les mots de passe ne correspondent pas');
+        if (!$('#terms').checked) return err('Vous devez accepter les conditions');
+        $('#btn').disabled = true;
+        try {
+            await api('/api/register', { json: { username: $('#username').value.trim(), email: $('#email').value, password: $('#pw').value } });
+            location.href = 'index.html';
+        } catch (er) { err(er.message); $('#btn').disabled = false; }
+    };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,409 @@
+[
+ {
+  "title": "Assassination Classroom",
+  "frenchTitle": "Assassination Classroom",
+  "description": "Une classe d'élèves doit assassiner leur professeur, une créature extraterrestre, avant la fin de l'année scolaire.",
+  "genre": [
+   "Action",
+   "Comédie",
+   "Surnaturel",
+   "Shonen"
+  ],
+  "year": 2015,
+  "rating": 8.1,
+  "status": "Terminé",
+  "studio": "Lerche",
+  "duration": "23 min",
+  "totalEpisodes": 47,
+  "popularity": 95
+ },
+ {
+  "title": "Attack on Titan",
+  "frenchTitle": "L'Attaque des Titans",
+  "description": "L'humanité vit retranchée à l'intérieur d'immenses murs pour se protéger des Titans, des créatures géantes qui dévorent les humains.",
+  "genre": [
+   "Action",
+   "Dark Fantasy",
+   "Drame",
+   "Mystère"
+  ],
+  "year": 2013,
+  "rating": 9,
+  "status": "Terminé",
+  "studio": "WIT Studio, MAPPA",
+  "duration": "24 min",
+  "totalEpisodes": 88,
+  "popularity": 100
+ },
+ {
+  "title": "Blue Lock",
+  "frenchTitle": "Blue Lock",
+  "description": "Un projet visant à créer l'attaquant ultime du Japon pour la Coupe du Monde de football.",
+  "genre": [
+   "Sport",
+   "Psychologique",
+   "Shonen"
+  ],
+  "year": 2022,
+  "rating": 8.3,
+  "status": "En cours",
+  "studio": "8-Bit",
+  "duration": "24 min",
+  "totalEpisodes": 24,
+  "popularity": 88
+ },
+ {
+  "title": "Black Clover",
+  "frenchTitle": "Black Clover",
+  "description": "Dans un monde où la magie est tout, Asta, un jeune garçon sans pouvoir magique, rêve de devenir le Sorcier Emperor.",
+  "genre": [
+   "Action",
+   "Aventure",
+   "Fantasy",
+   "Shonen"
+  ],
+  "year": 2017,
+  "rating": 7.8,
+  "status": "En cours",
+  "studio": "Pierrot",
+  "duration": "23 min",
+  "totalEpisodes": 170,
+  "popularity": 85
+ },
+ {
+  "title": "Classroom of the Elite",
+  "frenchTitle": "Classroom of the Elite",
+  "description": "Dans une école d'élite où les étudiants sont classés en fonction de leurs résultats, un étudiant mystérieux cache ses véritables capacités.",
+  "genre": [
+   "Drame",
+   "Psychologique",
+   "École"
+  ],
+  "year": 2017,
+  "rating": 8.2,
+  "status": "En cours",
+  "studio": "Lerche",
+  "duration": "23 min",
+  "totalEpisodes": 25,
+  "popularity": 87
+ },
+ {
+  "title": "Death Note",
+  "frenchTitle": "Death Note",
+  "description": "Un étudiant brillant découvre un carnet surnaturel qui permet de tuer toute personne dont on écrit le nom.",
+  "genre": [
+   "Mystère",
+   "Psychologique",
+   "Surnaturel",
+   "Thriller"
+  ],
+  "year": 2006,
+  "rating": 8.6,
+  "status": "Terminé",
+  "studio": "Madhouse",
+  "duration": "23 min",
+  "totalEpisodes": 37,
+  "popularity": 92
+ },
+ {
+  "title": "Dr. Stone",
+  "frenchTitle": "Dr. Stone",
+  "description": "Après que l'humanité entière ait été pétrifiée, un jeune génie scientifique tente de reconstruire la civilisation.",
+  "genre": [
+   "Aventure",
+   "Comédie",
+   "Science-fiction",
+   "Shonen"
+  ],
+  "year": 2019,
+  "rating": 8.2,
+  "status": "En cours",
+  "studio": "TMS Entertainment",
+  "duration": "24 min",
+  "totalEpisodes": 47,
+  "popularity": 86
+ },
+ {
+  "title": "Fire Force",
+  "frenchTitle": "Fire Force",
+  "description": "Des pompiers spéciaux combattent des phénomènes de combustion humaine spontanée dans une Tokyo futuriste.",
+  "genre": [
+   "Action",
+   "Fantasy",
+   "Surnaturel"
+  ],
+  "year": 2019,
+  "rating": 7.7,
+  "status": "Terminé",
+  "studio": "David Production",
+  "duration": "24 min",
+  "totalEpisodes": 48,
+  "popularity": 83
+ },
+ {
+  "title": "Food Wars",
+  "frenchTitle": "Shokugeki no Soma",
+  "description": "Un jeune cuisinier talentueux intègre une prestigieuse école culinaire où les élèves s'affrontent dans des duels culinaires.",
+  "genre": [
+   "Comédie",
+   "Ecchi",
+   "École"
+  ],
+  "year": 2015,
+  "rating": 8,
+  "status": "Terminé",
+  "studio": "J.C.Staff",
+  "duration": "24 min",
+  "totalEpisodes": 86,
+  "popularity": 84
+ },
+ {
+  "title": "Frieren: Beyond Journey's End",
+  "frenchTitle": "Frieren: Beyond Journey's End",
+  "description": "Une elfe mage réfléchit à son passé après la défaite du Roi Démon et entame un nouveau voyage.",
+  "genre": [
+   "Aventure",
+   "Drame",
+   "Fantasy"
+  ],
+  "year": 2023,
+  "rating": 9.1,
+  "status": "En cours",
+  "studio": "Madhouse",
+  "duration": "24 min",
+  "totalEpisodes": 28,
+  "popularity": 96
+ },
+ {
+  "title": "Haikyu!!",
+  "frenchTitle": "Haikyu!!",
+  "description": "Un lycéen passionné de volleyball cherche à devenir le meilleur joueur malgré sa petite taille.",
+  "genre": [
+   "Comédie",
+   "Drame",
+   "École",
+   "Sport"
+  ],
+  "year": 2014,
+  "rating": 8.6,
+  "status": "Terminé",
+  "studio": "Production I.G",
+  "duration": "24 min",
+  "totalEpisodes": 85,
+  "popularity": 89
+ },
+ {
+  "title": "Hunter x Hunter",
+  "frenchTitle": "Hunter x Hunter",
+  "description": "Un jeune garçon part à la recherche de son père, un Hunter légendaire, dans un monde rempli d'aventures et de dangers.",
+  "genre": [
+   "Action",
+   "Aventure",
+   "Fantasy",
+   "Shonen"
+  ],
+  "year": 2011,
+  "rating": 9,
+  "status": "En pause",
+  "studio": "Madhouse",
+  "duration": "23 min",
+  "totalEpisodes": 148,
+  "popularity": 94
+ },
+ {
+  "title": "Jujutsu Kaisen",
+  "frenchTitle": "Jujutsu Kaisen",
+  "description": "Un lycéen avale un doigt maudit et devient l'hôte d'une puissante malédiction, l'entraînant dans le monde des exorcistes.",
+  "genre": [
+   "Action",
+   "Dark Fantasy",
+   "Surnaturel"
+  ],
+  "year": 2020,
+  "rating": 8.6,
+  "status": "En cours",
+  "studio": "MAPPA",
+  "duration": "24 min",
+  "totalEpisodes": 47,
+  "popularity": 97
+ },
+ {
+  "title": "My Hero Academia",
+  "frenchTitle": "My Hero Academia",
+  "description": "Dans un monde où 80% de la population possède un super-pouvoir, un garçon sans pouvoir rêve de devenir un héros.",
+  "genre": [
+   "Action",
+   "Comédie",
+   "École",
+   "Shonen",
+   "Super-héros"
+  ],
+  "year": 2016,
+  "rating": 8.4,
+  "status": "En cours",
+  "studio": "Bones",
+  "duration": "24 min",
+  "totalEpisodes": 138,
+  "popularity": 95
+ },
+ {
+  "title": "Record of Ragnarok",
+  "frenchTitle": "Record of Ragnarok",
+  "description": "Les dieux décident de détruire l'humanité, mais les humains ont une dernière chance en affrontant les dieux en duel.",
+  "genre": [
+   "Action",
+   "Fantasy",
+   "Mythologie"
+  ],
+  "year": 2021,
+  "rating": 6.5,
+  "status": "En cours",
+  "studio": "Graphinica",
+  "duration": "24 min",
+  "totalEpisodes": 25,
+  "popularity": 75
+ },
+ {
+  "title": "Redo of Healer",
+  "frenchTitle": "Redo of Healer",
+  "description": "Un guérisseur utilise une magie puissante pour retourner dans le passé et se venger de ceux qui l'ont torturé.",
+  "genre": [
+   "Action",
+   "Drame",
+   "Fantasy",
+   "Mature"
+  ],
+  "year": 2021,
+  "rating": 6.2,
+  "status": "Terminé",
+  "studio": "TNK",
+  "duration": "24 min",
+  "totalEpisodes": 12,
+  "popularity": 70
+ },
+ {
+  "title": "Samurai Champloo",
+  "frenchTitle": "Samurai Champloo",
+  "description": "Une serveuse, un vagabond et un ronin voyagent à travers le Japon à l'époque d'Edo à la recherche d'un samouraï.",
+  "genre": [
+   "Action",
+   "Aventure",
+   "Comédie",
+   "Historique"
+  ],
+  "year": 2004,
+  "rating": 8.5,
+  "status": "Terminé",
+  "studio": "Manglobe",
+  "duration": "24 min",
+  "totalEpisodes": 26,
+  "popularity": 85
+ },
+ {
+  "title": "Shangri-La Frontier",
+  "frenchTitle": "Shangri-La Frontier",
+  "description": "Un joueur hardcore de jeux mal conçus découvre un jeu VR populaire et décide de le conquérir.",
+  "genre": [
+   "Action",
+   "Aventure",
+   "Fantasy",
+   "Jeux vidéo"
+  ],
+  "year": 2023,
+  "rating": 8.3,
+  "status": "En cours",
+  "studio": "C2C",
+  "duration": "24 min",
+  "totalEpisodes": 25,
+  "popularity": 82
+ },
+ {
+  "title": "Spy x Family",
+  "frenchTitle": "Spy x Family",
+  "description": "Un espion doit créer une famille factice pour infiltrer une école prestigieuse, sans savoir que sa 'famille' a aussi des secrets.",
+  "genre": [
+   "Action",
+   "Comédie",
+   "Shonen"
+  ],
+  "year": 2022,
+  "rating": 8.7,
+  "status": "En cours",
+  "studio": "WIT Studio, CloverWorks",
+  "duration": "24 min",
+  "totalEpisodes": 37,
+  "popularity": 98
+ },
+ {
+  "title": "The Apothecary Diaries",
+  "frenchTitle": "Les Carnets de l'Apothicaire",
+  "description": "Une jeune femme intelligente est kidnappée et vendue comme servante dans le palais impérial, où elle utilise ses connaissances en médecine.",
+  "genre": [
+   "Détective",
+   "Historique",
+   "Mystère"
+  ],
+  "year": 2023,
+  "rating": 8.5,
+  "status": "En cours",
+  "studio": "TOHO animation STUDIO",
+  "duration": "24 min",
+  "totalEpisodes": 24,
+  "popularity": 88
+ },
+ {
+  "title": "Tokyo Revengers",
+  "frenchTitle": "Tokyo Revengers",
+  "description": "Un homme raté retourne dans le passé pour sauver son premier amour et changer son avenir.",
+  "genre": [
+   "Action",
+   "Drame",
+   "École",
+   "Surnaturel"
+  ],
+  "year": 2021,
+  "rating": 8,
+  "status": "En cours",
+  "studio": "LIDENFILMS",
+  "duration": "24 min",
+  "totalEpisodes": 37,
+  "popularity": 90
+ },
+ {
+  "title": "Vinland Saga",
+  "frenchTitle": "Vinland Saga",
+  "description": "Un jeune Viking cherche à venger la mort de son père et à trouver le légendaire Vinland.",
+  "genre": [
+   "Action",
+   "Aventure",
+   "Drame",
+   "Historique"
+  ],
+  "year": 2019,
+  "rating": 8.8,
+  "status": "En cours",
+  "studio": "WIT Studio, MAPPA",
+  "duration": "24 min",
+  "totalEpisodes": 48,
+  "popularity": 91
+ },
+ {
+  "title": "The Promised Neverland",
+  "frenchTitle": "The Promised Neverland",
+  "description": "Des enfants orphelins découvrent la sombre vérité sur leur orphelinat et planifient une évasion.",
+  "genre": [
+   "Mystère",
+   "Horreur",
+   "Psychologique",
+   "Science-fiction",
+   "Thriller"
+  ],
+  "year": 2019,
+  "rating": 8.3,
+  "status": "Terminé",
+  "studio": "CloverWorks",
+  "duration": "23 min",
+  "totalEpisodes": 23,
+  "popularity": 89
+ }
+]

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accueil - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+
+<section class="hero-section">
+    <div class="container"><div class="hero-content">
+        <h1 class="hero-title">Streaming d'anime gratuit</h1>
+        <p class="hero-subtitle">Regardez vos anime préférés en ligne, gratuitement. Téléchargez-les pour les voir hors connexion avec un abonnement.</p>
+        <div class="hero-stats">
+            <div class="stat"><i class="fas fa-film"></i><span id="st-animes">… anime</span></div>
+            <div class="stat"><i class="fas fa-play-circle"></i><span id="st-eps">… épisodes en ligne</span></div>
+            <div class="stat"><i class="fas fa-gift"></i><span>Lecture 100 % gratuite</span></div>
+        </div>
+        <div class="hero-buttons">
+            <a href="catalogue.html" class="btn btn-large btn-primary"><i class="fas fa-play"></i> Regarder maintenant</a>
+            <a href="abonnement.html" class="btn btn-large btn-ghost"><i class="fas fa-download"></i> Télécharger</a>
+        </div>
+    </div></div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-header"><h2>Anime populaires</h2><a href="catalogue.html" class="section-link">Voir tout <i class="fas fa-arrow-right"></i></a></div>
+        <div class="anime-grid" id="popular"></div>
+    </div>
+</section>
+
+<section class="section bg-light" id="recent-section" style="display:none">
+    <div class="container">
+        <div class="section-header"><h2>Disponibles à regarder</h2><a href="catalogue.html?available=1" class="section-link">Voir tout <i class="fas fa-arrow-right"></i></a></div>
+        <div class="anime-grid" id="recent"></div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <h2 class="text-center">Regarder ou télécharger ?</h2>
+        <div class="pricing" id="pricing"></div>
+    </div>
+</section>
+
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+(async () => {
+    if (!(await initPage('home'))) return;
+    const [stats, pop, avail, plans] = await Promise.all([
+        api('/api/stats'), api('/api/animes?limit=12&sort=popularity'),
+        api('/api/animes?limit=6&sort=recent&available=1'), api('/api/plans')
+    ]);
+    $('#st-animes').textContent = stats.animes + ' anime';
+    $('#st-eps').textContent = stats.episodes + ' épisodes en ligne';
+    renderGrid($('#popular'), pop.items);
+    if (avail.items.length) { $('#recent-section').style.display = ''; renderGrid($('#recent'), avail.items); }
+    const p = plans.plans;
+    $('#pricing').innerHTML = `
+        <div class="price-card"><h3>Lecture en ligne</h3><div class="amount">Gratuit</div>
+            <ul><li><i class="fas fa-check"></i>Tous les anime disponibles</li><li><i class="fas fa-check"></i>Reprise là où vous vous êtes arrêté</li><li><i class="fas fa-check"></i>Compte gratuit (optionnel)</li><li><i class="fas fa-times no"></i>Pas de téléchargement</li></ul>
+            <a href="catalogue.html" class="btn btn-outline btn-block">Regarder</a></div>
+        <div class="price-card"><h3>${esc(p.week.label)}</h3><div class="amount">${p.week.price} <small>${esc(plans.currency)}</small></div>
+            <ul><li><i class="fas fa-check"></i>Téléchargements illimités</li><li><i class="fas fa-check"></i>Lecture hors connexion</li><li><i class="fas fa-check"></i>Valable ${p.week.days} jours</li></ul>
+            <a href="abonnement.html" class="btn btn-primary btn-block">Choisir</a></div>
+        <div class="price-card featured"><span class="tag">Le plus avantageux</span><h3>${esc(p.month.label)}</h3><div class="amount">${p.month.price} <small>${esc(plans.currency)}</small></div>
+            <ul><li><i class="fas fa-check"></i>Téléchargements illimités</li><li><i class="fas fa-check"></i>Lecture hors connexion</li><li><i class="fas fa-check"></i>Valable ${p.month.days} jours</li></ul>
+            <a href="abonnement.html" class="btn btn-primary btn-block">Choisir</a></div>`;
+})().catch((e) => toast(e.message, 'error'));
+</script>
+</body>
+</html>

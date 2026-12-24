@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecteur - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="player-page">
+<div id="app-header"></div>
+<main class="player-wrap" id="main">
+    <div class="player-layout">
+        <div>
+            <div class="video-box" id="vbox"></div>
+            <div class="dark-card">
+                <h2 id="ep-title" style="font-size:1.3rem"></h2>
+                <div class="player-actions" id="actions"></div>
+                <div id="dl-note" class="muted" style="margin-top:.7rem;font-size:.9rem"></div>
+            </div>
+            <div class="dark-card">
+                <h1 id="a-title" style="font-size:1.6rem"></h1>
+                <div class="player-meta" id="a-meta"></div>
+                <p id="a-desc" style="color:#c5ccd5"></p>
+                <div class="anime-genres" id="a-genres" style="margin-top:.9rem"></div>
+            </div>
+        </div>
+        <aside>
+            <div class="dark-card" style="margin-top:0">
+                <h3>Épisodes</h3>
+                <div class="chips" id="seasons" style="margin-top:.7rem"></div>
+                <div class="ep-list" id="eps"></div>
+            </div>
+        </aside>
+    </div>
+</main>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+let A = null, EPS = [], CUR = null, lastSave = 0, SEASON = 1;
+const seasonsOf = () => [...new Set(EPS.map((e) => e.season))].sort((a, b) => a - b);
+const withVideo = () => EPS.filter((e) => e.hasVideo);
+
+function showFatal(msg) {
+    $('#main').innerHTML = `<div class="empty" style="color:#9aa4af"><i class="fas fa-exclamation-triangle"></i><h2 style="color:#fff">${esc(msg)}</h2><a class="btn btn-primary" style="margin-top:1rem" href="catalogue.html">Retour au catalogue</a></div>`;
+}
+
+function renderInfo() {
+    document.title = `${A.title} - Free Anime`;
+    $('#a-title').textContent = A.title;
+    $('#a-desc').textContent = A.description;
+    $('#a-meta').innerHTML = `<span>★ ${A.rating}</span><span>${A.totalEpisodes} épisodes</span><span>${A.year}</span><span>${esc(A.status)}</span>${A.studio ? `<span>${esc(A.studio)}</span>` : ''}`;
+    $('#a-genres').innerHTML = A.genre.map((g) => `<a class="genre-tag" style="text-decoration:none" href="catalogue.html?genre=${encodeURIComponent(g)}">${esc(g)}</a>`).join('');
+}
+
+function renderList() {
+    const ss = seasonsOf();
+    $('#seasons').innerHTML = ss.length > 1 ? ss.map((s) => `<button class="chip ${s === SEASON ? 'active' : ''}" data-season="${s}">${esc(seasonName(s))}</button>`).join('') : '';
+    const shown = EPS.filter((e) => e.season === SEASON);
+    $('#eps').innerHTML = shown.length ? shown.map((e) => `<div class="ep-item ${CUR && CUR.id === e.id ? 'active' : ''} ${e.hasVideo ? '' : 'off'}" data-ep="${e.id}">
+        <div><b>Épisode ${e.number}</b><br><small>${esc(e.title)}</small></div>
+        ${e.hasVideo ? (e.position > 5 ? `<small>${fmtClock(e.position)}</small>` : '<i class="fas fa-play"></i>') : '<small>Bientôt</small>'}</div>`).join('')
+        : '<p class="muted">Aucun épisode pour le moment.</p>';
+}
+
+function renderActions() {
+    const fav = ME && ME.favorites.includes(A.id);
+    let h = `<button class="btn btn-ghost" data-fav="${A.id}" id="favbtn"><i class="fas fa-heart" style="color:${fav ? '#e74c3c' : 'inherit'}"></i> Favori</button>`;
+    const list = withVideo();
+    const i = CUR ? list.findIndex((e) => e.id === CUR.id) : -1;
+    if (i > 0) h += `<button class="btn btn-ghost" data-go="${list[i - 1].id}"><i class="fas fa-chevron-left"></i> Précédent</button>`;
+    if (i >= 0 && i < list.length - 1) h += `<button class="btn btn-ghost" data-go="${list[i + 1].id}">Suivant <i class="fas fa-chevron-right"></i></button>`;
+    if (CUR) {
+        if (!ME) h += `<a class="btn btn-success" href="login.html?next=${encodeURIComponent('player.html?id=' + A.id + '&ep=' + CUR.id)}"><i class="fas fa-download"></i> Télécharger</a>`;
+        else if (!ME.subscribed) h += `<a class="btn btn-success" href="abonnement.html"><i class="fas fa-lock"></i> Télécharger (abonnement)</a>`;
+        else h += `<a class="btn btn-success" href="/media/download/${CUR.id}"><i class="fas fa-download"></i> Télécharger l'épisode</a>`;
+    }
+    $('#actions').innerHTML = h;
+    $('#dl-note').innerHTML = !CUR ? '' : ME && ME.role === 'admin' ? 'Compte administrateur : téléchargements illimités.' : ME && ME.subscribed ? `Abonnement actif jusqu'au ${fmtDate(ME.subscriptionEnd)}.` : 'Regarder en ligne est gratuit. Le téléchargement nécessite un abonnement.';
+}
+
+function saveProgress(force) {
+    if (!ME || !CUR) return;
+    const v = $('#vid');
+    if (!v) return;
+    const t = Date.now();
+    if (!force && t - lastSave < 15000) return;
+    lastSave = t;
+    const pos = v.ended ? 0 : v.currentTime;
+    CUR.position = pos;
+    api('/api/history', { json: { episodeId: CUR.id, position: pos } }).catch(() => {});
+}
+
+function play(id, pushState = true) {
+    const e = EPS.find((x) => x.id === id);
+    if (!e || !e.hasVideo) return;
+    CUR = e;
+    if (pushState) history.replaceState({}, '', `player.html?id=${A.id}&ep=${e.id}`);
+    SEASON = e.season;
+    $('#ep-title').textContent = `${epLabel(e, seasonsOf().length > 1)} — ${e.title}`;
+    const warn = e.ext === 'mkv' ? '<p style="position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:.8rem;color:#e0a96d">Format MKV : si la lecture échoue, téléchargez le fichier.</p>' : '';
+    $('#vbox').innerHTML = `<video id="vid" controls controlsList="nodownload noremoteplayback" disablePictureInPicture autoplay playsinline preload="metadata" src="/media/stream/${e.id}"></video>${warn}`;
+    $('#vbox').style.position = 'relative';
+    $('#vbox').oncontextmenu = (ev) => ev.preventDefault();   // pas de « Enregistrer la vidéo sous… » au clic droit
+    const v = $('#vid');
+    lastSave = 0;
+    v.addEventListener('loadedmetadata', () => { if (e.position > 5 && e.position < v.duration - 10) v.currentTime = e.position; }, { once: true });
+    v.addEventListener('play', () => saveProgress(true));
+    v.addEventListener('timeupdate', () => saveProgress(false));
+    v.addEventListener('pause', () => saveProgress(true));
+    v.addEventListener('ended', () => {
+        saveProgress(true);
+        const list = withVideo(); const i = list.findIndex((x) => x.id === e.id);
+        if (i >= 0 && i < list.length - 1) { toast('Épisode suivant…'); play(list[i + 1].id); }
+    });
+    v.addEventListener('error', () => toast('Lecture impossible pour ce fichier (format non pris en charge ?)', 'error'));
+    renderList(); renderActions();
+}
+
+(async () => {
+    if (!(await initPage('catalogue'))) return;
+    const p = new URLSearchParams(location.search);
+    const id = +p.get('id');
+    if (!id) return showFatal("Aucun anime sélectionné");
+    try {
+        const r = await api('/api/animes/' + id);
+        A = r.anime; EPS = r.episodes;
+    } catch (e) { return showFatal(e.message); }
+    renderInfo();
+    const list = withVideo();
+    if (!list.length) {
+        $('#vbox').innerHTML = `<div class="video-empty"><i class="fas fa-hourglass-half"></i><h3 style="color:#fff">Bientôt disponible</h3><p>Les épisodes de cet anime seront ajoutés prochainement.</p></div>`;
+        $('#ep-title').textContent = A.title;
+        SEASON = seasonsOf()[0] ?? 1;
+        renderList(); renderActions();
+    } else {
+        const wanted = +p.get('ep');
+        const start = list.find((e) => e.id === wanted) || list.find((e) => e.position > 5) || list[0];
+        $('#vbox').innerHTML = `<div class="video-empty"><i class="fas fa-play-circle"></i><p>Prêt à regarder</p></div>`;
+        play(start.id, false);
+    }
+    $('#seasons').addEventListener('click', (e) => { const b = e.target.closest('[data-season]'); if (b) { SEASON = +b.dataset.season; renderList(); } });
+    $('#eps').addEventListener('click', (e) => { const it = e.target.closest('[data-ep]'); if (it) { saveProgress(true); play(+it.dataset.ep); } });
+    $('#actions').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { saveProgress(true); play(+b.dataset.go); } });
+    document.addEventListener('favchange', renderActions);
+    window.addEventListener('pagehide', () => saveProgress(true));
+})();
+</script>
+</body>
+</html>

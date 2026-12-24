@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalogue - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+
+<section class="page-banner">
+    <div class="container">
+        <h1>Catalogue d'anime</h1>
+        <p id="subtitle">Chargement…</p>
+        <div class="search-box">
+            <input type="search" id="q" class="search-input" placeholder="Rechercher par titre, genre ou description…" autocomplete="off">
+            <button id="go" class="btn btn-success" aria-label="Rechercher"><i class="fas fa-search"></i></button>
+        </div>
+    </div>
+</section>
+
+<main class="container">
+    <section class="panel">
+        <div class="chips" id="genres"></div>
+        <div class="filter-row">
+            <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+                <select id="sort" class="select" aria-label="Trier">
+                    <option value="popularity">Popularité</option><option value="rating">Note décroissante</option><option value="rating-asc">Note croissante</option>
+                    <option value="title">Titre A-Z</option><option value="title-desc">Titre Z-A</option><option value="year">Plus récents</option><option value="year-old">Plus anciens</option><option value="recent">Derniers ajouts</option>
+                </select>
+                <select id="status" class="select" aria-label="Statut">
+                    <option value="all">Tous les statuts</option><option>En cours</option><option>Terminé</option><option>En pause</option>
+                </select>
+                <label class="chip" style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" id="avail"> Disponibles à regarder</label>
+            </div>
+            <div style="display:flex;gap:.5rem;align-items:center">
+                <button class="chip active" id="v-grid"><i class="fas fa-th-large"></i> Grille</button>
+                <button class="chip" id="v-list"><i class="fas fa-list"></i> Liste</button>
+                <button class="chip" id="reset"><i class="fas fa-undo"></i> Réinitialiser</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="muted" style="margin-bottom:1rem"><b id="count">0</b> anime trouvés</div>
+    <div class="anime-grid" id="results"></div>
+    <div class="pagination" id="pager"></div>
+</main>
+
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+const S = { search: '', genre: 'all', sort: 'popularity', status: 'all', available: false, page: 1 };
+let timer;
+
+function readUrl() {
+    const p = new URLSearchParams(location.search);
+    S.search = p.get('search') || '';
+    S.genre = p.get('genre') || 'all';
+    S.sort = p.get('sort') || 'popularity';
+    S.status = p.get('status') || 'all';
+    S.available = p.get('available') === '1';
+    S.page = +p.get('page') || 1;
+    $('#q').value = S.search; $('#sort').value = S.sort; $('#status').value = S.status; $('#avail').checked = S.available;
+}
+function writeUrl() {
+    const p = new URLSearchParams();
+    if (S.search) p.set('search', S.search);
+    if (S.genre !== 'all') p.set('genre', S.genre);
+    if (S.sort !== 'popularity') p.set('sort', S.sort);
+    if (S.status !== 'all') p.set('status', S.status);
+    if (S.available) p.set('available', '1');
+    if (S.page > 1) p.set('page', S.page);
+    history.replaceState({}, '', location.pathname + (p.toString() ? '?' + p : ''));
+}
+
+async function load() {
+    writeUrl();
+    $$('#genres .chip').forEach((c) => c.classList.toggle('active', c.dataset.genre === S.genre));
+    const p = new URLSearchParams({ search: S.search, genre: S.genre, sort: S.sort, status: S.status, page: S.page, limit: 24 });
+    if (S.available) p.set('available', '1');
+    try {
+        const r = await api('/api/animes?' + p);
+        S.page = r.page;
+        $('#count').textContent = r.total;
+        renderGrid($('#results'), r.items, 'Aucun anime ne correspond à votre recherche');
+        const pg = $('#pager');
+        pg.innerHTML = '';
+        if (r.pages > 1) {
+            const b = (label, page, dis, act) => `<button class="page-btn ${act ? 'active' : ''}" data-p="${page}" ${dis ? 'disabled' : ''}>${label}</button>`;
+            let h = b('«', r.page - 1, r.page === 1);
+            for (let i = 1; i <= r.pages; i++) h += b(i, i, false, i === r.page);
+            pg.innerHTML = h + b('»', r.page + 1, r.page === r.pages);
+        }
+    } catch (e) { toast(e.message, 'error'); }
+}
+
+(async () => {
+    if (!(await initPage('catalogue'))) return;
+    readUrl();
+    const [genres, stats] = await Promise.all([api('/api/genres'), api('/api/stats')]);
+    $('#subtitle').textContent = `${stats.animes} anime dans la collection, ${stats.episodes} épisodes à regarder`;
+    $('#genres').innerHTML = `<button class="chip" data-genre="all">Tous</button>` +
+        genres.map((g) => `<button class="chip" data-genre="${esc(g.name)}">${esc(g.name)} <small>(${g.count})</small></button>`).join('');
+    $('#genres').addEventListener('click', (e) => { const c = e.target.closest('[data-genre]'); if (c) { S.genre = c.dataset.genre; S.page = 1; load(); } });
+    $('#q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { S.search = e.target.value.trim(); S.page = 1; load(); }, 300); });
+    $('#go').addEventListener('click', () => { S.search = $('#q').value.trim(); S.page = 1; load(); });
+    $('#sort').addEventListener('change', (e) => { S.sort = e.target.value; S.page = 1; load(); });
+    $('#status').addEventListener('change', (e) => { S.status = e.target.value; S.page = 1; load(); });
+    $('#avail').addEventListener('change', (e) => { S.available = e.target.checked; S.page = 1; load(); });
+    $('#pager').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) { S.page = +b.dataset.p; load(); scrollTo({ top: 0, behavior: 'smooth' }); } });
+    $('#v-grid').addEventListener('click', () => { $('#results').classList.remove('list'); $('#v-grid').classList.add('active'); $('#v-list').classList.remove('active'); });
+    $('#v-list').addEventListener('click', () => { $('#results').classList.add('list'); $('#v-list').classList.add('active'); $('#v-grid').classList.remove('active'); });
+    $('#reset').addEventListener('click', () => { Object.assign(S, { search: '', genre: 'all', sort: 'popularity', status: 'all', available: false, page: 1 }); readUrl(); load(); });
+    load();
+})();
+</script>
+</body>
+</html>

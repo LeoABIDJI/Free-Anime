@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body style="background:var(--bg-light)">
+<div id="app-header"></div>
+<main class="container" style="padding-top:1.5rem">
+    <h1 style="font-size:1.8rem;margin-bottom:1rem"><i class="fas fa-tools"></i> Administration</h1>
+    <div class="tabs" id="tabs">
+        <button class="tab active" data-t="dash"><i class="fas fa-chart-line"></i> Tableau de bord</button>
+        <button class="tab" data-t="animes"><i class="fas fa-film"></i> Anime & épisodes</button>
+        <button class="tab" data-t="pay"><i class="fas fa-money-bill-wave"></i> Paiements <span id="pbadge" class="sub-badge" style="background:var(--warn)" hidden></span></button>
+        <button class="tab" data-t="users"><i class="fas fa-users"></i> Utilisateurs</button>
+        <button class="tab" data-t="set"><i class="fas fa-cog"></i> Paramètres</button>
+    </div>
+    <section id="pane"></section>
+</main>
+<div id="modal-root"></div>
+<script src="js/app.js"></script>
+<script>
+const pane = $('#pane');
+const STATUSES = ['En cours', 'Terminé', 'En pause'];
+let GENRES = [];
+
+/* ───── Utilitaires ───── */
+function upload(url, file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', url);
+        x.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        x.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+        x.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
+        x.onload = () => {
+            let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+            x.status < 300 ? resolve(d) : reject(new Error(d.error || 'Erreur ' + x.status));
+        };
+        x.onerror = () => reject(new Error('Connexion perdue pendant l\'envoi'));
+        x.send(file);
+    });
+}
+async function fetchAllAnimes() {
+    let page = 1, out = [];
+    for (;;) {
+        const r = await api(`/api/animes?limit=100&page=${page}&sort=title`);
+        out = out.concat(r.items);
+        if (page >= r.pages) return out;
+        page++;
+    }
+}
+function openModal(html, wide) {
+    closeModal();
+    const d = document.createElement('div');
+    d.className = 'modal-back';
+    d.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog">${html}</div>`;
+    d.addEventListener('mousedown', (e) => { if (e.target === d) closeModal(); });
+    $('#modal-root').appendChild(d);
+    $$('[data-close]', d).forEach((b) => (b.onclick = closeModal));
+    return d;
+}
+function closeModal() { $('#modal-root').innerHTML = ''; }
+const stBadge = (s) => `<span class="status ${s === 'Terminé' ? 'approved' : s === 'En pause' ? 'rejected' : 'pending'}">${esc(s)}</span>`;
+
+/* ───── Tableau de bord ───── */
+async function dash() {
+    const s = await api('/api/admin/stats');
+    const m = (n) => `${Number(n).toLocaleString('fr-FR')} ${s.currency}`;
+    pane.innerHTML = `<div class="kpis">
+        <div class="kpi"><b>${s.animes}</b><span>Anime au catalogue</span></div>
+        <div class="kpi"><b>${s.episodes}</b><span>Épisodes en ligne</span></div>
+        <div class="kpi"><b>${fmtSize(s.storageBytes)}</b><span>Espace vidéo utilisé</span></div>
+        <div class="kpi"><b>${s.users}</b><span>Comptes</span></div>
+        <div class="kpi"><b>${s.activeSubscribers}</b><span>Abonnés actifs</span></div>
+        <div class="kpi ${s.pendingPayments ? 'alert-kpi' : ''}"><b>${s.pendingPayments}</b><span>Paiements à vérifier</span></div>
+        <div class="kpi"><b>${m(s.revenueMonth)}</b><span>Encaissé ce mois-ci</span></div>
+        <div class="kpi"><b>${m(s.revenue)}</b><span>Encaissé au total</span></div></div>
+        <div class="alert info"><i class="fas fa-lightbulb"></i> Pour ajouter une série : onglet <b>Anime & épisodes</b> → <b>Ajouter un anime</b>, puis le bouton <i class="fas fa-video"></i> pour envoyer les épisodes depuis votre PC.</div>`;
+}
+
+/* ───── Anime ───── */
+async function animes() {
+    pane.innerHTML = '<p class="muted">Chargement…</p>';
+    const list = await fetchAllAnimes();
+    GENRES = [...new Set(list.flatMap((a) => a.genre))].sort();
+    pane.innerHTML = `<div class="section-header"><input class="input" id="flt" placeholder="Filtrer…" style="max-width:260px"><div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-success" id="imp"><i class="fas fa-folder-open"></i> Importer un dossier</button><button class="btn btn-primary" id="add"><i class="fas fa-plus"></i> Ajouter un anime</button></div></div>
+        <div class="panel table-wrap" style="padding:0"><table class="tbl"><thead><tr><th></th><th>Titre</th><th>Statut</th><th>Épisodes en ligne</th><th>Note</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>`;
+    const draw = (q = '') => {
+        const f = list.filter((a) => (a.title + a.frenchTitle).toLowerCase().includes(q.toLowerCase()));
+        $('#rows').innerHTML = f.map((a) => `<tr><td><div class="thumb-sm">${coverHtml(a)}</div></td>
+            <td><b>${esc(a.title)}</b><br><small class="muted">${esc(a.genre.join(', '))}</small></td><td>${stBadge(a.status)}</td>
+            <td><b>${a.availableEpisodes}</b> / ${a.totalEpisodes}</td><td>★ ${a.rating}</td>
+            <td><div class="actions"><button class="btn btn-success btn-small" data-eps="${a.id}" title="Épisodes"><i class="fas fa-video"></i> Épisodes</button>
+            <button class="btn btn-ghost btn-small" data-edit="${a.id}" title="Modifier"><i class="fas fa-pen"></i></button>
+            <button class="btn btn-danger btn-small" data-del="${a.id}" title="Supprimer"><i class="fas fa-trash"></i></button></div></td></tr>`).join('') || '<tr><td colspan="6" class="muted text-center">Aucun anime</td></tr>';
+    };
+    draw();
+    $('#flt').oninput = (e) => draw(e.target.value);
+    $('#add').onclick = () => animeForm(null);
+    $('#imp').onclick = () => importModal(list);
+    pane.onclick = async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.edit) animeForm(list.find((a) => a.id === +b.dataset.edit));
+        if (b.dataset.eps) episodesModal(+b.dataset.eps);
+        if (b.dataset.del) {
+            const a = list.find((x) => x.id === +b.dataset.del);
+            if (confirm(`Supprimer « ${a.title} » avec tous ses épisodes (${a.availableEpisodes} vidéo(s)) ? Action irréversible.`)) {
+                try { await api('/api/admin/animes/' + a.id, { method: 'DELETE' }); toast('Anime supprimé', 'success'); animes(); } catch (er) { toast(er.message, 'error'); }
+            }
+        }
+    };
+}
+
+function animeForm(a) {
+    const v = a || { title: '', frenchTitle: '', description: '', genre: [], year: new Date().getFullYear(), rating: 7, status: 'En cours', studio: '', duration: '24 min', totalEpisodes: 12, popularity: 50 };
+    const m = openModal(`<div class="modal-head"><h2 style="font-size:1.4rem">${a ? 'Modifier' : 'Ajouter'} un anime</h2><button class="x" data-close aria-label="Fermer">&times;</button></div>
+        <form id="af">
+            <div class="form-row"><div class="form-group"><label class="form-label">Titre *</label><input class="input" name="title" required maxlength="120" value="${esc(v.title)}"></div>
+            <div class="form-group"><label class="form-label">Titre français</label><input class="input" name="frenchTitle" maxlength="120" value="${esc(v.frenchTitle)}"></div></div>
+            <div class="form-group"><label class="form-label">Description</label><textarea class="textarea" name="description" maxlength="3000">${esc(v.description)}</textarea></div>
+            <div class="form-group"><label class="form-label">Genres (séparés par des virgules)</label><input class="input" name="genre" list="gl" value="${esc(v.genre.join(', '))}" placeholder="Action, Shonen, Comédie">
+                <datalist id="gl">${GENRES.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+                <div class="form-hint">Genres existants : ${GENRES.map(esc).join(', ') || '—'}</div></div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">Année</label><input class="input" type="number" name="year" min="1950" max="2100" value="${v.year}"></div>
+                <div class="form-group"><label class="form-label">Note (0-10)</label><input class="input" type="number" step="0.1" min="0" max="10" name="rating" value="${v.rating}"></div>
+                <div class="form-group"><label class="form-label">Statut</label><select class="select" style="width:100%" name="status">${STATUSES.map((s) => `<option ${s === v.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">Studio</label><input class="input" name="studio" value="${esc(v.studio)}"></div>
+                <div class="form-group"><label class="form-label">Durée / épisode</label><input class="input" name="duration" value="${esc(v.duration)}"></div>
+                <div class="form-group"><label class="form-label">Nombre d'épisodes (total)</label><input class="input" type="number" min="0" name="totalEpisodes" value="${v.totalEpisodes}"></div>
+                <div class="form-group"><label class="form-label">Popularité (0-100)</label><input class="input" type="number" min="0" max="100" name="popularity" value="${v.popularity}"></div></div>
+            <div class="form-group"><label class="form-label">Image de couverture (JPG, PNG, WEBP — 8 Mo max)</label><input type="file" id="cover" accept="image/jpeg,image/png,image/webp">
+                ${a && a.cover ? '<div class="form-hint">Une couverture existe déjà ; choisir un fichier la remplace.</div>' : ''}</div>
+            <div class="form-error" id="afe"></div>
+            <div style="display:flex;gap:.7rem;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button class="btn btn-primary" id="afs"><i class="fas fa-save"></i> Enregistrer</button></div>
+        </form>`, true);
+    $('#af', m).onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target));
+        $('#afs').disabled = true; $('#afe').textContent = '';
+        try {
+            const r = a ? await api('/api/admin/animes/' + a.id, { method: 'PUT', json: fd }) : await api('/api/admin/animes', { json: fd });
+            const f = $('#cover').files[0];
+            if (f) await upload(`/api/admin/animes/${r.anime.id}/cover`, f);
+            toast('Anime enregistré', 'success');
+            closeModal(); animes();
+            if (!a) setTimeout(() => episodesModal(r.anime.id), 200);
+        } catch (er) { $('#afe').textContent = er.message; $('#afs').disabled = false; }
+    };
+}
+
+/* ───── Épisodes ───── */
+async function episodesModal(id) {
+    const { anime, episodes } = await api('/api/animes/' + id);
+    const lastSeason = episodes.reduce((n, e) => Math.max(n, e.season), 1);
+    const nextFor = (sn) => episodes.filter((e) => e.season === sn).reduce((n, e) => Math.max(n, e.number), 0) + 1;
+    const seasonsList = [...new Set(episodes.map((e) => e.season))].sort((a, b) => a - b);
+    const m = openModal(`<div class="modal-head"><div><h2 style="font-size:1.4rem">${esc(anime.title)}</h2><span class="muted">${episodes.filter((e) => e.hasVideo).length} épisode(s) en ligne · ${seasonsList.length || 1} saison(s)</span></div><button class="x" data-close>&times;</button></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>Saison · N°</th><th>Titre</th><th>Format</th><th>Taille</th><th>Actions</th></tr></thead><tbody>
+        ${episodes.map((e) => `<tr><td><b>${e.season === 0 ? 'SP' : 'S' + e.season}</b> · ${e.number}</td><td>${esc(e.title)}</td><td>${e.hasVideo ? esc(e.ext).toUpperCase() + (e.linked ? ' <small class="muted" title="Fichier lu directement depuis votre dossier, non copié">(lié)</small>' : '') : '<span class="status rejected">Sans vidéo</span>'}</td><td>${fmtSize(e.size)}</td>
+            <td><div class="actions"><label class="btn btn-ghost btn-small" style="cursor:pointer"><i class="fas fa-upload"></i> ${e.hasVideo ? 'Remplacer' : 'Envoyer'}<input type="file" accept="video/*,.mkv" hidden data-replace="${e.id}"></label>
+            <button class="btn btn-ghost btn-small" data-ren="${e.id}" data-t="${esc(e.title)}" data-s="${e.season}" data-n="${e.number}" title="Modifier le titre, la saison ou le numéro"><i class="fas fa-pen"></i></button>
+            <button class="btn btn-danger btn-small" data-dele="${e.id}"><i class="fas fa-trash"></i></button></div></td></tr>`).join('') || '<tr><td colspan="5" class="muted text-center">Aucun épisode</td></tr>'}</tbody></table></div>
+        <h3 style="margin:1.5rem 0 .6rem">Ajouter des épisodes</h3>
+        <div class="drop">
+            <input type="file" id="files" accept="video/mp4,video/webm,video/x-matroska,video/quicktime,.mkv,.mp4,.webm,.m4v,.mov" multiple>
+            <div class="form-row" style="max-width:520px;margin:1rem auto 0;text-align:left"><div><label class="form-label">Saison</label><input class="input" type="number" id="seasonn" min="0" max="50" value="${lastSeason}" list="sl"><datalist id="sl">${seasonsList.map((x) => `<option value="${x}">`).join('')}<option value="${lastSeason + 1}"></datalist><div class="form-hint">0 = épisodes spéciaux. Pour une nouvelle saison, mettez le numéro suivant.</div></div><div><label class="form-label">Premier épisode</label><input class="input" type="number" id="startn" min="1" value="${nextFor(lastSeason)}"></div></div>
+            <div class="form-hint" style="margin:.6rem 0">Plusieurs fichiers : ils prennent les numéros à la suite, dans l'ordre alphabétique des noms de fichiers. Toutes les saisons restent regroupées sous cet anime. Format recommandé : <b>MP4 (H.264/AAC)</b> pour une lecture sur tous les navigateurs.</div>
+            <button class="btn btn-primary" id="goup"><i class="fas fa-cloud-upload-alt"></i> Envoyer sur mon serveur</button>
+        </div>
+        <div id="queue"></div>`, true);
+    const refresh = () => episodesModal(id).then(animes);
+    $('#seasonn', m).oninput = (e) => { const v = Math.floor(+e.target.value); if (v >= 0) $('#startn', m).value = nextFor(v); };
+
+    m.addEventListener('change', async (e) => {
+        const inp = e.target.closest('[data-replace]');
+        if (!inp || !inp.files[0]) return;
+        const row = inp.closest('tr'); const lab = inp.closest('label');
+        lab.firstChild.nextSibling && (lab.childNodes[1].textContent = ' 0%');
+        try { await upload(`/api/admin/episodes/${inp.dataset.replace}/video`, inp.files[0], (p) => (lab.childNodes[1].textContent = ' ' + Math.round(p * 100) + '%')); toast('Vidéo envoyée', 'success'); refresh(); }
+        catch (er) { toast(er.message, 'error'); refresh(); }
+    });
+    m.addEventListener('click', async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        try {
+            if (b.dataset.ren) {
+                const t = prompt('Titre :', b.dataset.t); if (t === null) return;
+                const sn = prompt('Saison (0 = spéciaux) :', b.dataset.s); if (sn === null) return;
+                const nn = prompt("Numéro d'épisode :", b.dataset.n); if (nn === null) return;
+                await api('/api/admin/episodes/' + b.dataset.ren, { method: 'PUT', json: { title: t, season: +sn, number: +nn } }); refresh();
+            }
+            if (b.dataset.dele && confirm('Supprimer cet épisode et son fichier vidéo ?')) { await api('/api/admin/episodes/' + b.dataset.dele, { method: 'DELETE' }); refresh(); }
+        } catch (er) { toast(er.message, 'error'); }
+    });
+    $('#goup', m).onclick = async () => {
+        const files = [...$('#files', m).files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        if (!files.length) { toast('Choisissez au moins un fichier vidéo', 'error'); return; }
+        let n = Math.max(1, +$('#startn', m).value || 1);
+        const season = Math.floor(+$('#seasonn', m).value);
+        if (!(season >= 0 && season <= 50)) { toast('Saison invalide', 'error'); return; }
+        $('#goup', m).disabled = true;
+        const q = $('#queue', m);
+        q.innerHTML = files.map((f, i) => `<div class="upq" id="q${i}"><b>${esc(f.name)}</b> <small class="muted">(${fmtSize(f.size)})</small><div class="bar"><div></div></div><small class="st muted">En attente…</small></div>`).join('');
+        let ok = 0;
+        for (let i = 0; i < files.length; i++, n++) {
+            const row = $('#q' + i, m), bar = $('.bar div', row), st = $('.st', row);
+            st.textContent = `Création : ${seasonName(season)}, épisode ${n}…`;
+            let ep;
+            try {
+                ep = (await api(`/api/admin/animes/${id}/episodes`, { json: { season, number: n, title: `Épisode ${n}` } })).episode;
+                st.textContent = `Envoi de l'épisode ${n}…`;
+                await upload(`/api/admin/episodes/${ep.id}/video`, files[i], (p) => { bar.style.width = p * 100 + '%'; st.textContent = `Épisode ${n} — ${Math.round(p * 100)}%`; });
+                st.textContent = `✔ ${seasonName(season)} · épisode ${n} en ligne`; st.style.color = 'var(--secondary)'; ok++;
+            } catch (er) {
+                st.textContent = '✘ ' + er.message; st.style.color = 'var(--accent)';
+                if (ep) api('/api/admin/episodes/' + ep.id, { method: 'DELETE' }).catch(() => {});
+            }
+        }
+        toast(`${ok}/${files.length} épisode(s) envoyé(s)`, ok === files.length ? 'success' : 'error');
+        $('#goup', m).disabled = false;
+        if (ok) setTimeout(refresh, 800);
+    };
+}
+
+/* ───── Import d'un dossier existant ───── */
+function importModal(animeList) {
+    const m = openModal('<div id="imp-body"></div>', true);
+    const body = $('#imp-body', m);
+    const head = (t, sub) => `<div class="modal-head"><div><h2 style="font-size:1.4rem">${t}</h2>${sub ? '<span class="muted">' + sub + '</span>' : ''}</div><button class="x" data-close>&times;</button></div>`;
+
+    async function browse(p) {
+        let r;
+        try { r = await api('/api/admin/library/browse?path=' + encodeURIComponent(p || '')); } catch (e) { toast(e.message, 'error'); if (p) return; else return; }
+        body.innerHTML = head('Importer un dossier', "Les fichiers restent où ils sont : ils ne sont pas copiés.") +
+            `<div class="alert info">Choisissez le dossier qui contient vos anime. Idéalement un sous-dossier par anime, par exemple <code>Anime/Death Note/Death Note - 01.mp4</code>.</div>
+            <div style="display:flex;gap:.5rem;margin-bottom:.8rem"><input class="input" id="pth" value="${esc(r.path)}"><button class="btn btn-ghost" id="go-p">Ouvrir</button></div>
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem"><button class="chip" data-p="${esc(r.home)}"><i class="fas fa-home"></i> Dossier personnel</button><button class="chip" data-p="/Volumes"><i class="fas fa-hdd"></i> Disques externes</button>${r.parent ? `<button class="chip" data-p="${esc(r.parent)}"><i class="fas fa-level-up-alt"></i> Dossier parent</button>` : ''}</div>
+            <div class="panel" style="max-height:300px;overflow-y:auto;padding:.5rem">
+                ${r.dirs.map((d) => `<div class="row-item" style="cursor:pointer;margin:0 0 .3rem;padding:.5rem .8rem" data-p="${esc(r.path.replace(/\/$/, '') + '/' + d)}"><i class="fas fa-folder" style="color:var(--warn)"></i> <span class="grow">${esc(d)}</span></div>`).join('') || '<p class="muted" style="padding:.8rem">Aucun sous-dossier</p>'}
+            </div>
+            <p class="muted" style="margin:.7rem 0">Ce dossier contient directement <b>${r.videos}</b> fichier(s) vidéo.</p>
+            <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" id="scan"><i class="fas fa-search"></i> Analyser ce dossier</button></div>`;
+        $$('[data-close]', body).forEach((b) => (b.onclick = closeModal));
+        $$('[data-p]', body).forEach((el) => (el.onclick = () => browse(el.dataset.p)));
+        $('#go-p', body).onclick = () => browse($('#pth', body).value);
+        $('#pth', body).onkeydown = (e) => { if (e.key === 'Enter') browse(e.target.value); };
+        $('#scan', body).onclick = () => scan(r.path);
+    }
+
+    async function scan(p) {
+        body.innerHTML = head('Analyse en cours…') + '<p class="muted">Lecture des fichiers, cela peut prendre quelques secondes.</p>';
+        let r;
+        try { r = await api('/api/admin/library/scan', { json: { path: p } }); } catch (e) { toast(e.message, 'error'); return browse(p); }
+        if (!r.groups.length) { toast('Aucune vidéo trouvée dans ce dossier', 'error'); return browse(p); }
+        const opts = (sel) => '<option value="">➕ Nouvel anime</option>' + animeList.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.title)}</option>`).join('');
+        body.innerHTML = head('Vérifiez avant d\'importer', `${r.groups.length} anime et ${r.totalFiles} fichier(s) trouvés dans ${esc(r.root)}`) +
+            `<div style="display:flex;justify-content:space-between;margin-bottom:.8rem;flex-wrap:wrap;gap:.5rem"><label><input type="checkbox" id="all" checked> Tout sélectionner</label><span class="muted">Les épisodes déjà en ligne sont ignorés.</span></div>
+            <div style="max-height:52vh;overflow-y:auto">${r.groups.map((g, gi) => `<div class="panel" data-g="${gi}" style="margin-bottom:.8rem;padding:1rem">
+                <div style="display:flex;gap:.7rem;align-items:center;flex-wrap:wrap"><input type="checkbox" class="gsel" checked>
+                <input class="input" style="flex:1;min-width:180px" value="${esc(g.title)}" data-title>
+                <select class="select" data-assoc style="max-width:230px">${opts(g.matchId)}</select></div>
+                <div class="muted" style="margin:.4rem 0 0 1.6rem;font-size:.88rem">${g.files.length} fichier(s) · ${g.seasons.length > 1 ? '<b>' + g.seasons.length + ' saisons</b> · ' : ''}${fmtSize(g.totalSize)}${g.matchId ? ' · reconnu : <b>' + esc(g.matchTitle) + '</b>' : ' · nouvel anime'}${g.renumbered ? ' · <span style="color:var(--warn)">numéros non reconnus : renumérotés 1, 2, 3… par saison</span>' : ''}</div>
+                <details style="margin:.4rem 0 0 1.6rem"><summary style="cursor:pointer;color:var(--primary)">Voir / corriger les saisons et numéros</summary>
+                ${g.files.map((f, fi) => `<div style="display:flex;gap:.6rem;align-items:center;margin-top:.35rem;font-size:.85rem"><span class="muted">Saison</span><input type="number" min="0" max="50" class="input" style="width:64px;padding:4px 8px" value="${f.season}" data-sf="${fi}"><span class="muted">Ép.</span><input type="number" min="1" class="input" style="width:76px;padding:4px 8px" value="${f.number}" data-f="${fi}"><span style="word-break:break-all${f.exists ? ';opacity:.5' : ''}">${esc(f.rel)}${f.exists ? ' <em>(déjà en ligne)</em>' : ''}</span></div>`).join('')}</details></div>`).join('')}</div>
+            <div class="form-error" id="ie"></div>
+            <div style="display:flex;gap:.7rem;justify-content:space-between;margin-top:1rem"><button class="btn btn-ghost" id="back"><i class="fas fa-arrow-left"></i> Changer de dossier</button><button class="btn btn-success" id="doimp"><i class="fas fa-check"></i> Importer la sélection</button></div>`;
+        $$('[data-close]', body).forEach((b) => (b.onclick = closeModal));
+        $('#back', body).onclick = () => browse(p);
+        $('#all', body).onchange = (e) => $$('.gsel', body).forEach((c) => (c.checked = e.target.checked));
+        $('#doimp', body).onclick = async () => {
+            const groups = $$('[data-g]', body).filter((el) => $('.gsel', el).checked).map((el) => {
+                const g = r.groups[+el.dataset.g];
+                return { title: $('[data-title]', el).value.trim(), animeId: $('[data-assoc]', el).value ? +$('[data-assoc]', el).value : null,
+                    files: g.files.map((f, fi) => ({ rel: f.rel, season: +$(`[data-sf="${fi}"]`, el).value, number: +$(`[data-f="${fi}"]`, el).value })) };
+            });
+            if (!groups.length) { $('#ie', body).textContent = 'Sélectionnez au moins un anime.'; return; }
+            $('#doimp', body).disabled = true; $('#ie', body).textContent = '';
+            try {
+                const res = await api('/api/admin/library/import', { json: { root: r.root, groups } });
+                toast(`${res.added} épisode(s) ajouté(s), ${res.createdAnimes} nouvel(s) anime, ${res.skipped} ignoré(s)`, 'success');
+                closeModal(); animes();
+            } catch (e) { $('#ie', body).textContent = e.message; $('#doimp', body).disabled = false; }
+        };
+    }
+    browse('');
+}
+
+/* ───── Paiements ───── */
+async function payments(status = 'pending') {
+    const { items } = await api('/api/admin/payments?status=' + status);
+    const L = { pending: 'À vérifier', approved: 'Validé', rejected: 'Refusé' };
+    pane.innerHTML = `<div class="section-header"><select class="select" id="pf"><option value="pending">À vérifier</option><option value="approved">Validés</option><option value="rejected">Refusés</option><option value="all">Tous</option></select></div>
+        <div class="alert info"><i class="fas fa-info-circle"></i> Avant de valider, vérifiez dans votre application Mobile Money que la <b>référence</b> et le <b>montant</b> ont bien été reçus.</div>
+        <div class="panel table-wrap" style="padding:0"><table class="tbl"><thead><tr><th>Date</th><th>Utilisateur</th><th>Forfait</th><th>Montant</th><th>Opérateur / N°</th><th>Référence</th><th>Statut</th><th></th></tr></thead><tbody>
+        ${items.map((p) => `<tr><td>${fmtDateTime(p.createdAt)}</td><td><b>${esc(p.username)}</b></td><td>${esc(p.planLabel)}</td><td><b>${fmtMoney(p.amount)}</b></td><td>${esc(p.operator)}<br><small>${esc(p.phone)}</small></td>
+        <td><code>${esc(p.reference)}</code></td><td><span class="status ${p.status}">${L[p.status]}</span>${p.reason ? `<br><small class="muted">${esc(p.reason)}</small>` : ''}</td>
+        <td>${p.status === 'pending' ? `<div class="actions"><button class="btn btn-success btn-small" data-ok="${p.id}"><i class="fas fa-check"></i> Valider</button><button class="btn btn-danger btn-small" data-no="${p.id}"><i class="fas fa-times"></i></button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted text-center">Aucun paiement</td></tr>'}</tbody></table></div>`;
+    $('#pf').value = status;
+    $('#pf').onchange = (e) => payments(e.target.value);
+    pane.onclick = async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        try {
+            if (b.dataset.ok) { const r = await api(`/api/admin/payments/${b.dataset.ok}/approve`, { method: 'POST' }); toast('Validé — abonnement jusqu\'au ' + fmtDate(r.subscriptionEnd), 'success'); }
+            if (b.dataset.no) { const reason = prompt('Motif du refus (visible par le client) :', 'Paiement introuvable'); if (reason === null) return; await api(`/api/admin/payments/${b.dataset.no}/reject`, { json: { reason } }); toast('Paiement refusé', 'success'); }
+            if (b.dataset.ok || b.dataset.no) { payments(status); badge(); }
+        } catch (er) { toast(er.message, 'error'); }
+    };
+}
+
+/* ───── Utilisateurs ───── */
+async function users() {
+    const { items } = await api('/api/admin/users');
+    pane.innerHTML = `<div class="panel table-wrap" style="padding:0"><table class="tbl"><thead><tr><th>Utilisateur</th><th>Email</th><th>Inscrit le</th><th>Abonnement</th><th>Téléch.</th><th></th></tr></thead><tbody>
+        ${items.map((u) => `<tr><td><b>${esc(u.username)}</b> ${u.role === 'admin' ? '<span class="sub-badge">admin</span>' : ''}</td><td>${esc(u.email)}</td><td>${fmtDate(u.joinedDate)}</td>
+        <td>${u.role === 'admin' ? '—' : u.subscribed ? `<span class="status approved">jusqu'au ${fmtDate(u.subscriptionEnd)}</span>` : '<span class="muted">aucun</span>'}</td><td>${u.downloads}</td>
+        <td>${u.role === 'admin' ? '' : `<div class="actions"><button class="btn btn-ghost btn-small" data-grant="${u.id}"><i class="fas fa-gift"></i> Offrir des jours</button>${u.subscribed ? `<button class="btn btn-danger btn-small" data-rev="${u.id}">Retirer</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table></div>`;
+    pane.onclick = async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        try {
+            if (b.dataset.grant) { const d = prompt("Nombre de jours d'abonnement à ajouter :", '7'); if (d === null) return; await api(`/api/admin/users/${b.dataset.grant}/grant`, { json: { days: +d } }); toast('Abonnement prolongé', 'success'); users(); }
+            if (b.dataset.rev && confirm("Retirer l'abonnement de cet utilisateur ?")) { await api(`/api/admin/users/${b.dataset.rev}/revoke`, { method: 'POST' }); users(); }
+        } catch (er) { toast(er.message, 'error'); }
+    };
+}
+
+/* ───── Paramètres ───── */
+async function settings() {
+    const { settings: s } = await api('/api/admin/settings');
+    const accRow = (a = { operator: '', number: '', holder: '' }) => `<div class="form-row acc" style="grid-template-columns:1fr 1fr 1fr auto;align-items:end;margin-bottom:.6rem">
+        <div><label class="form-label">Opérateur</label><input class="input" data-k="operator" value="${esc(a.operator)}" placeholder="MTN Mobile Money"></div>
+        <div><label class="form-label">Numéro</label><input class="input" data-k="number" value="${esc(a.number)}" placeholder="97 00 00 00"></div>
+        <div><label class="form-label">Nom du titulaire</label><input class="input" data-k="holder" value="${esc(a.holder)}"></div>
+        <button type="button" class="btn btn-ghost" data-rm title="Retirer"><i class="fas fa-trash"></i></button></div>`;
+    pane.innerHTML = `<form class="panel" id="sf" style="max-width:860px">
+        <h3 style="margin-bottom:1rem">Site</h3>
+        <div class="form-row"><div class="form-group"><label class="form-label">Nom du site</label><input class="input" name="siteName" value="${esc(s.siteName)}"></div>
+        <div class="form-group"><label class="form-label">Devise</label><input class="input" name="currency" value="${esc(s.currency)}"></div></div>
+        <h3 style="margin:1rem 0">Tarifs de téléchargement</h3>
+        <div class="form-row"><div class="form-group"><label class="form-label">Prix de la semaine (${s.plans.week.days} jours)</label><input class="input" type="number" min="0" name="week" value="${s.plans.week.price}"></div>
+        <div class="form-group"><label class="form-label">Prix du mois (${s.plans.month.days} jours)</label><input class="input" type="number" min="0" name="month" value="${s.plans.month.price}"></div></div>
+        <h3 style="margin:1rem 0 .4rem">Comptes Mobile Money qui reçoivent les paiements</h3>
+        <p class="form-hint" style="margin-bottom:.8rem">Seuls les comptes avec un numéro sont affichés aux clients.</p>
+        <div id="accs">${s.payment.accounts.map(accRow).join('')}</div>
+        <button type="button" class="btn btn-ghost btn-small" id="addacc"><i class="fas fa-plus"></i> Ajouter un compte</button>
+        <div class="form-group" style="margin-top:1.2rem"><label class="form-label">Instructions de paiement affichées aux clients</label><textarea class="textarea" name="instructions" style="min-height:130px">${esc(s.payment.instructions)}</textarea></div>
+        <div class="form-error" id="se"></div>
+        <button class="btn btn-primary"><i class="fas fa-save"></i> Enregistrer</button></form>`;
+    $('#addacc').onclick = () => $('#accs').insertAdjacentHTML('beforeend', accRow());
+    $('#accs').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) b.closest('.acc').remove(); };
+    $('#sf').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target));
+        const accounts = $$('.acc').map((r) => Object.fromEntries($$('[data-k]', r).map((i) => [i.dataset.k, i.value])));
+        try {
+            await api('/api/admin/settings', { method: 'PUT', json: {
+                siteName: f.siteName, currency: f.currency,
+                plans: { week: { label: s.plans.week.label, price: +f.week }, month: { label: s.plans.month.label, price: +f.month } },
+                payment: { accounts, instructions: f.instructions } } });
+            toast('Paramètres enregistrés', 'success');
+        } catch (er) { $('#se').textContent = er.message; }
+    };
+}
+
+/* ───── Navigation ───── */
+const TABS = { dash, animes, pay: () => payments('pending'), users, set: settings };
+async function badge() {
+    try { const s = await api('/api/admin/stats'); const b = $('#pbadge'); b.hidden = !s.pendingPayments; b.textContent = s.pendingPayments; } catch {}
+}
+function show(t) {
+    pane.onclick = null;
+    $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.t === t));
+    history.replaceState({}, '', '#' + t);
+    TABS[t]().catch((e) => toast(e.message, 'error'));
+}
+(async () => {
+    if (!(await initPage('admin', { admin: true }))) return;
+    $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); });
+    badge();
+    show(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'dash');
+})();
+</script>
+</body>
+</html>

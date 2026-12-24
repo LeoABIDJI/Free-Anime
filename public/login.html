@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+<section class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-head"><div class="ico"><i class="fas fa-play-circle"></i></div><h1 style="font-size:1.8rem">Connexion</h1><p class="muted">Accédez à votre compte</p></div>
+        <form id="f">
+            <div class="form-group"><label class="form-label" for="email"><i class="fas fa-envelope"></i> Adresse email</label>
+                <input class="input" type="email" id="email" required autocomplete="email" placeholder="votre@email.com"></div>
+            <div class="form-group"><label class="form-label" for="pw"><i class="fas fa-lock"></i> Mot de passe</label>
+                <div class="pw-wrap"><input class="input" type="password" id="pw" required autocomplete="current-password" placeholder="Votre mot de passe">
+                <button type="button" class="toggle" id="tg" aria-label="Afficher"><i class="fas fa-eye"></i></button></div></div>
+            <div class="form-error" id="err"></div>
+            <button class="btn btn-primary btn-block btn-large" id="btn"><i class="fas fa-sign-in-alt"></i> Se connecter</button>
+        </form>
+        <p class="text-center muted" style="margin-top:1.5rem">Pas encore de compte ? <a href="register.html"><b>S'inscrire gratuitement</b></a></p>
+    </div>
+</section>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+(async () => {
+    if (!(await initPage(''))) return;
+    if (ME) { location.href = safeNext(); return; }
+    $('#tg').onclick = () => { const i = $('#pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#tg').innerHTML = `<i class="fas fa-eye${show ? '-slash' : ''}"></i>`; };
+    $('#f').onsubmit = async (e) => {
+        e.preventDefault();
+        $('#err').textContent = ''; $('#btn').disabled = true;
+        try {
+            await api('/api/login', { json: { email: $('#email').value, password: $('#pw').value } });
+            location.href = safeNext();
+        } catch (er) { $('#err').textContent = er.message; $('#btn').disabled = false; }
+    };
+})();
+</script>
+</body>
+</html>

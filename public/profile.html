@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon profil - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+<main class="container">
+    <div class="profile-head">
+        <div class="avatar" id="av"></div>
+        <div>
+            <h1 id="uname"></h1>
+            <div id="umail" style="opacity:.9"></div>
+            <div id="usub" style="margin-top:.3rem"></div>
+            <div class="pstats" id="pstats"></div>
+        </div>
+    </div>
+
+    <div class="tabs" id="tabs">
+        <button class="tab active" data-t="fav"><i class="fas fa-heart"></i> Favoris</button>
+        <button class="tab" data-t="hist"><i class="fas fa-history"></i> Historique</button>
+        <button class="tab" data-t="dl"><i class="fas fa-download"></i> Téléchargements</button>
+        <button class="tab" data-t="quiz"><i class="fas fa-question-circle"></i> Quiz</button>
+        <button class="tab" data-t="set"><i class="fas fa-cog"></i> Paramètres</button>
+    </div>
+    <section id="pane"></section>
+</main>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+const pane = $('#pane');
+const empty = (icon, title, text, href, cta) => `<div class="empty" style="grid-column:auto"><i class="fas ${icon}"></i><h3>${title}</h3><p>${text}</p><a class="btn btn-primary" style="margin-top:1rem" href="${href}">${cta}</a></div>`;
+const thumb = (a) => `<div class="thumb">${coverHtml(a)}</div>`;
+
+const TABS = {
+    async fav() {
+        const { items } = await api('/api/favorites');
+        pane.innerHTML = items.length ? '<div class="anime-grid" id="g"></div>' : empty('fa-heart', 'Aucun favori', 'Cliquez sur le cœur d\'un anime pour l\'ajouter ici.', 'catalogue.html', 'Explorer le catalogue');
+        if (items.length) $('#g').innerHTML = items.map(animeCard).join('');
+    },
+    async hist() {
+        const { items } = await api('/api/history');
+        if (!items.length) { pane.innerHTML = empty('fa-clock', 'Aucun historique', 'Les épisodes que vous regardez apparaissent ici.', 'catalogue.html', 'Commencer à regarder'); return; }
+        pane.innerHTML = `<div style="text-align:right;margin-bottom:1rem"><button class="btn btn-ghost btn-small" id="clr"><i class="fas fa-trash"></i> Tout effacer</button></div>` +
+            items.map((h) => `<div class="row-item">${thumb(h.anime)}<div class="grow"><b>${esc(h.anime.title)}</b><br>${esc(epLabel(h.episode))} — ${esc(h.episode.title)}<br><small class="muted">${fmtDateTime(h.date)}${h.position > 5 ? ' · arrêté à ' + fmtClock(h.position) : ''}</small></div>
+            <a class="btn btn-primary btn-small" href="player.html?id=${h.anime.id}&ep=${h.episode.id}"><i class="fas fa-play"></i> Reprendre</a>
+            <button class="btn btn-ghost btn-small" data-del="${h.id}" aria-label="Supprimer"><i class="fas fa-times"></i></button></div>`).join('');
+        $('#clr').onclick = async () => { if (confirm("Effacer tout l'historique ?")) { await api('/api/history', { method: 'DELETE' }); toast('Historique effacé', 'success'); refreshMe(); TABS.hist(); } };
+        pane.onclick = async (e) => { const b = e.target.closest('[data-del]'); if (b) { await api('/api/history/' + b.dataset.del, { method: 'DELETE' }); TABS.hist(); } };
+    },
+    async dl() {
+        const { items } = await api('/api/downloads');
+        const note = ME.subscribed ? `<div class="alert ok">Abonnement actif jusqu'au <b>${fmtDate(ME.subscriptionEnd)}</b>.</div>` : `<div class="alert warn">Pas d'abonnement actif. <a href="abonnement.html">Voir les forfaits</a></div>`;
+        pane.innerHTML = note + (items.length ? items.map((d) => `<div class="row-item">${thumb(d.anime)}<div class="grow"><b>${esc(d.anime.title)}</b><br>${esc(epLabel({ season: d.episodeSeason ?? 1, number: d.episodeNumber }))} · ${fmtSize(d.size)}<br><small class="muted">${fmtDateTime(d.date)}</small></div>
+            ${d.available && ME.subscribed ? `<a class="btn btn-success btn-small" href="/media/download/${d.episodeId}"><i class="fas fa-download"></i> Retélécharger</a>` : ''}</div>`).join('')
+            : empty('fa-download', 'Aucun téléchargement', 'Téléchargez des épisodes depuis la page de lecture.', 'catalogue.html', 'Trouver un anime'));
+    },
+    async quiz() {
+        const { items } = await api('/api/quiz');
+        pane.innerHTML = items.length ? items.map((q) => `<div class="row-item"><div style="font-size:1.8rem;font-weight:800;color:var(--primary);min-width:70px">${q.matchScore}%</div>
+            <div class="grow"><b>${esc(q.profileType)}</b><br><small class="muted">${esc(q.genres.join(', '))} · ${fmtDate(q.date)}</small></div></div>`).join('') +
+            '<a class="btn btn-outline" href="quiz.html"><i class="fas fa-redo"></i> Refaire le quiz</a>'
+            : empty('fa-question-circle', 'Aucun quiz complété', 'Faites le quiz pour découvrir des anime qui vous correspondent.', 'quiz.html', 'Faire le quiz');
+    },
+    async set() {
+        pane.innerHTML = `<div class="panel" style="max-width:560px">
+            <h3 style="margin-bottom:1rem">Informations</h3>
+            <p><b>Nom :</b> ${esc(ME.username)}<br><b>Email :</b> ${esc(ME.email)}<br><b>Inscrit le :</b> ${fmtDate(ME.joinedDate)}</p></div>
+            <div class="panel" style="max-width:560px"><h3 style="margin-bottom:1rem">Changer le mot de passe</h3>
+            <form id="pwf"><div class="form-group"><label class="form-label">Mot de passe actuel</label><input class="input" type="password" id="cur" required autocomplete="current-password"></div>
+            <div class="form-group"><label class="form-label">Nouveau mot de passe</label><input class="input" type="password" id="nxt" required minlength="8" autocomplete="new-password"></div>
+            <div class="form-error" id="e1"></div><button class="btn btn-primary">Enregistrer</button></form></div>
+            ${ME.role === 'admin' ? '' : `<div class="danger-zone" style="max-width:560px"><h3 style="color:var(--accent)"><i class="fas fa-exclamation-triangle"></i> Zone de danger</h3>
+            <p class="muted" style="margin:.5rem 0 1rem">La suppression du compte est définitive (abonnement restant inclus).</p>
+            <form id="delf"><input class="input" type="password" id="dpw" placeholder="Votre mot de passe" required style="margin-bottom:.8rem" autocomplete="current-password"><button class="btn btn-danger"><i class="fas fa-user-slash"></i> Supprimer mon compte</button></form></div>`}`;
+        $('#pwf').onsubmit = async (e) => {
+            e.preventDefault(); $('#e1').textContent = '';
+            try { await api('/api/me/password', { json: { current: $('#cur').value, next: $('#nxt').value } }); toast('Mot de passe modifié', 'success'); e.target.reset(); }
+            catch (er) { $('#e1').textContent = er.message; }
+        };
+        const df = $('#delf');
+        if (df) df.onsubmit = async (e) => {
+            e.preventDefault();
+            if (!confirm('Supprimer définitivement votre compte ?')) return;
+            try { await api('/api/me', { method: 'DELETE', json: { password: $('#dpw').value } }); location.href = 'index.html'; }
+            catch (er) { toast(er.message, 'error'); }
+        };
+    },
+};
+
+function header() {
+    $('#av').textContent = ME.username[0].toUpperCase();
+    $('#uname').textContent = ME.username;
+    $('#umail').textContent = ME.email;
+    $('#usub').innerHTML = ME.role === 'admin' ? '<span class="sub-badge">Administrateur</span>' : ME.subscribed ? `<span class="sub-badge">Abonné jusqu'au ${fmtDate(ME.subscriptionEnd)}</span>` : '<a href="abonnement.html" style="color:#fff;text-decoration:underline">Pas d\'abonnement — voir les forfaits</a>';
+    const s = ME.stats;
+    $('#pstats').innerHTML = `<div><b>${s.favorites}</b><span>Favoris</span></div><div><b>${s.episodesWatched}</b><span>Épisodes vus</span></div><div><b>${Math.floor(s.watchMinutes / 60)} h ${s.watchMinutes % 60}</b><span>Visionnées</span></div><div><b>${s.downloads}</b><span>Téléchargements</span></div>`;
+}
+async function refreshMe() { await loadMe(); header(); }
+
+function show(t) {
+    pane.onclick = null;
+    $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.t === t));
+    history.replaceState({}, '', '#' + t);
+    TABS[t]().catch((e) => toast(e.message, 'error'));
+}
+
+(async () => {
+    if (!(await initPage('profile', { auth: true }))) return;
+    header();
+    $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); });
+    document.addEventListener('favchange', () => { if (location.hash === '#fav' || !location.hash) show('fav'); refreshMe(); });
+    show(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'fav');
+})();
+</script>
+</body>
+</html>

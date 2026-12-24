@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz - Free Anime</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div id="app-header"></div>
+<main class="container quiz-box">
+    <div class="text-center">
+        <h1>Quiz anime</h1>
+        <p class="muted" id="sub" style="max-width:600px;margin:.6rem auto 1.5rem"></p>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="muted" style="display:flex;justify-content:space-between"><span id="ptxt"></span><span id="ppct"></span></div>
+
+    <div class="panel" id="q" style="margin-top:1.5rem">
+        <h2 id="qt" style="font-size:1.4rem"></h2>
+        <div class="options" id="opts"></div>
+        <div class="quiz-nav">
+            <button class="btn btn-ghost" id="prev"><i class="fas fa-arrow-left"></i> Précédent</button>
+            <button class="btn btn-primary" id="next">Suivant <i class="fas fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="panel text-center" id="res" hidden>
+        <div style="font-size:3.5rem;color:var(--primary)"><i class="fas fa-trophy"></i></div>
+        <h2 id="rt"></h2>
+        <p class="muted" id="rs"></p>
+        <div class="result-detail">
+            <div><span>Genres recommandés</span><strong id="rg"></strong></div>
+            <div><span>Score de correspondance</span><strong id="rm"></strong></div>
+        </div>
+        <h3 style="text-align:left;margin-top:1.5rem">Anime recommandés pour vous</h3>
+        <div class="anime-grid" id="recs" style="margin-top:1rem;text-align:left"></div>
+        <div style="display:flex;gap:1rem;justify-content:center;margin-top:1.5rem;flex-wrap:wrap">
+            <button class="btn btn-ghost" id="again"><i class="fas fa-redo"></i> Refaire le quiz</button>
+            <a class="btn btn-primary" href="catalogue.html"><i class="fas fa-film"></i> Voir le catalogue</a>
+        </div>
+    </div>
+</main>
+<div id="app-footer"></div>
+<script src="js/app.js"></script>
+<script>
+/* Chaque option ajoute des points à des genres de la base ; len = préférence de longueur ; rating = importance de la note */
+const QUESTIONS = [
+  { t: "Quel type d'histoire préfères-tu ?", o: [
+    { i: '⚔️', t: 'Action & combat', d: 'Scènes épiques, adrénaline', g: { Action: 3, Shonen: 2 } },
+    { i: '🗺️', t: 'Aventure & voyage', d: 'Exploration, nouveaux mondes', g: { Aventure: 3, Fantasy: 2 } },
+    { i: '🔍', t: 'Mystère & enquête', d: 'Intrigues, énigmes, suspense', g: { Mystère: 3, Thriller: 2, Détective: 2 } },
+    { i: '😄', t: 'Comédie & détente', d: 'Humour et légèreté', g: { Comédie: 3, École: 1 } } ] },
+  { t: 'Quelle ambiance te correspond le plus ?', o: [
+    { i: '🌑', t: 'Sombre & dramatique', d: 'Thèmes matures, émotions intenses', g: { 'Dark Fantasy': 3, Drame: 2, Horreur: 2, Mature: 1 } },
+    { i: '☀️', t: 'Léger & optimiste', d: 'Bonne humeur, fin heureuse', g: { Comédie: 2, Aventure: 2, Sport: 1 } },
+    { i: '⚖️', t: 'Équilibré & nuancé', d: "Mélange d'émotions, réaliste", g: { Drame: 2, Historique: 2, Aventure: 1 } },
+    { i: '🧠', t: 'Psychologique & réflexif', d: 'Profondeur, introspection', g: { Psychologique: 3, Mystère: 1, Thriller: 1 } } ] },
+  { t: 'Séries courtes ou longues ?', o: [
+    { i: '⏱️', t: 'Courtes (jusqu\'à 26 épisodes)', d: 'Histoire concise', len: 'court', g: {} },
+    { i: '🕒', t: 'Moyennes (27 à 60 épisodes)', d: 'Bon rythme', len: 'moyen', g: {} },
+    { i: '⏳', t: 'Longues (plus de 60 épisodes)', d: 'Immersion profonde', len: 'long', g: {} },
+    { i: '♾️', t: 'Peu importe', d: "Tant que l'histoire est bonne", len: 'any', g: {} } ] },
+  { t: 'Quel genre de personnages préfères-tu ?', o: [
+    { i: '🦸', t: 'Héros inspirants', d: 'Courage et détermination', g: { Shonen: 3, 'Super-héros': 2, Aventure: 1 } },
+    { i: '🎭', t: 'Anti-héros complexes', d: 'Failles et profondeur', g: { 'Dark Fantasy': 2, Psychologique: 2, Drame: 2 } },
+    { i: '🤡', t: 'Personnages comiques', d: 'Excentricité, humour', g: { Comédie: 3, Ecchi: 1 } },
+    { i: '👥', t: 'Personnages réalistes', d: 'Psychologie crédible', g: { Drame: 2, École: 2, Sport: 2 } } ] },
+  { t: "Quelle importance donnes-tu à la qualité de l'anime ?", o: [
+    { i: '🎨', t: 'Je ne veux que les meilleurs', d: 'Les mieux notés avant tout', rating: 3, g: {} },
+    { i: '✏️', t: 'Important mais pas critique', d: "L'histoire prime", rating: 2, g: {} },
+    { i: '📝', t: 'Secondaire', d: 'Le scénario avant tout', rating: 1, g: {} },
+    { i: '💭', t: "Peu d'importance", d: 'Je regarde tout', rating: 0, g: {} } ] },
+];
+const PROFILES = { Action: "Fan d'action", Aventure: "Grand aventurier", Mystère: 'Esprit enquêteur', Comédie: 'Amateur de comédie', 'Dark Fantasy': 'Amateur de dark fantasy', Psychologique: 'Penseur psychologique', Drame: 'Âme sensible', Shonen: 'Fan de shonen', Sport: 'Esprit de compétition', Fantasy: 'Rêveur fantasy' };
+let cur = 0, ans = [];
+let ANIMES = [];
+
+function drawQ() {
+  const q = QUESTIONS[cur];
+  $('#qt').textContent = `${cur + 1}. ${q.t}`;
+  $('#opts').innerHTML = q.o.map((o, i) => `<button class="option ${ans[cur] === i ? 'selected' : ''}" data-i="${i}"><div class="oi">${o.i}</div><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('');
+  $('#prev').disabled = cur === 0;
+  $('#next').disabled = ans[cur] === undefined;
+  $('#next').innerHTML = cur === QUESTIONS.length - 1 ? 'Voir mes résultats <i class="fas fa-check"></i>' : 'Suivant <i class="fas fa-arrow-right"></i>';
+  const pct = Math.round((cur / QUESTIONS.length) * 100);
+  $('#bar').style.width = pct + '%'; $('#ppct').textContent = pct + '%'; $('#ptxt').textContent = `Question ${cur + 1}/${QUESTIONS.length}`;
+}
+
+function lenOk(len, n) { return len === 'court' ? n <= 26 : len === 'moyen' ? n > 26 && n <= 60 : len === 'long' ? n > 60 : true; }
+
+async function finish() {
+  const picks = ans.map((a, i) => QUESTIONS[i].o[a]);
+  const gw = {};
+  let len = 'any', rating = 0;
+  for (const p of picks) { for (const [g, w] of Object.entries(p.g)) gw[g] = (gw[g] || 0) + w; if (p.len) len = p.len; if (p.rating !== undefined) rating = p.rating; }
+  const top = Object.entries(gw).sort((a, b) => b[1] - a[1]);
+  const topGenres = top.slice(0, 3).map((x) => x[0]);
+  const maxG = top.reduce((s, x) => s + x[1], 0) || 1;
+
+  const scored = ANIMES.map((a) => {
+    let s = a.genre.reduce((t, g) => t + (gw[g] || 0), 0);
+    const base = s;
+    if (len !== 'any') s += lenOk(len, a.totalEpisodes) ? 2 : -2;
+    s += (a.rating - 7) * rating * 0.6;
+    if (a.availableEpisodes) s += 0.5;
+    return { a, s, base };
+  }).filter((x) => x.base > 0).sort((x, y) => y.s - x.s).slice(0, 4);
+
+  const best = scored[0] ? scored[0].s : 0;
+  const theoretical = Math.max(...Object.values(gw), 1) * 2 + 4;
+  const match = Math.max(40, Math.min(98, Math.round(55 + (best / theoretical) * 45)));
+  const profile = top[0] ? PROFILES[top[0][0]] || 'Spectateur polyvalent' : 'Spectateur polyvalent';
+
+  $('#q').hidden = true; $('#res').hidden = false;
+  $('#bar').style.width = '100%'; $('#ppct').textContent = '100%'; $('#ptxt').textContent = 'Quiz terminé !';
+  $('#rt').textContent = 'Profil : ' + profile;
+  $('#rs').textContent = `Avec ${match}% de correspondance, voici nos recommandations.`;
+  $('#rg').textContent = topGenres.join(', ') || '—';
+  $('#rm').textContent = match + '%';
+  renderGrid($('#recs'), scored.map((x) => x.a), 'Aucune recommandation pour le moment');
+  scrollTo({ top: 0, behavior: 'smooth' });
+  if (ME) api('/api/quiz', { json: { profileType: profile, matchScore: match, genres: topGenres } }).catch(() => {});
+}
+
+(async () => {
+  if (!(await initPage('quiz'))) return;
+  $('#sub').textContent = `Répondez à ${QUESTIONS.length} questions pour découvrir les anime qui vous correspondent.`;
+  ANIMES = (await api('/api/animes?limit=100')).items;
+  $('#opts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { ans[cur] = +b.dataset.i; drawQ(); } });
+  $('#prev').onclick = () => { if (cur > 0) { cur--; drawQ(); } };
+  $('#next').onclick = () => { if (ans[cur] === undefined) return; if (cur < QUESTIONS.length - 1) { cur++; drawQ(); } else finish(); };
+  $('#again').onclick = () => { cur = 0; ans = []; $('#res').hidden = true; $('#q').hidden = false; drawQ(); };
+  drawQ();
+})();
+</script>
+</body>
+</html>
